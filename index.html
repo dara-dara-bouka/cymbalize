@@ -1,0 +1,1033 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cymbalize — Cymbal Synthesizer</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=JetBrains+Mono:wght@400;500&display=swap');
+
+:root{
+  --bg:        #15130f;
+  --bg-2:      #1c1812;
+  --brass:     #c9974b;
+  --brass-lt:  #e8c77a;
+  --brass-dk:  #6e4f24;
+  --bronze:    #8b6b3a;
+  --ink:       #f1e9d8;
+  --ink-dim:   #b6ab97;
+  --line:      rgba(232,199,122,0.18);
+  --shadow:    rgba(0,0,0,0.55);
+}
+
+*{ box-sizing: border-box; }
+
+html, body{
+  margin: 0;
+  min-height: 100vh;
+  background:
+    radial-gradient(ellipse 120% 80% at 50% -10%, rgba(201,151,75,0.10), transparent 60%),
+    var(--bg);
+  color: var(--ink);
+  font-family: 'JetBrains Mono', monospace;
+}
+
+.stage{
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 56px 28px 40px;
+}
+
+/* ---------- Hero ---------- */
+.hero{
+  text-align: center;
+  margin-bottom: 44px;
+}
+
+.eyebrow{
+  font-size: 11px;
+  letter-spacing: 0.28em;
+  color: var(--bronze);
+  margin: 0 0 10px;
+  font-weight: 500;
+}
+
+.hero h1{
+  font-family: 'Cormorant Garamond', serif;
+  font-weight: 600;
+  font-style: italic;
+  font-size: clamp(48px, 8vw, 84px);
+  margin: 0;
+  letter-spacing: 0.01em;
+  background: linear-gradient(180deg, var(--brass-lt) 10%, var(--brass) 55%, var(--brass-dk) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-shadow: 0 2px 24px rgba(201,151,75,0.25);
+}
+
+.hero .sub{
+  color: var(--ink-dim);
+  font-size: 14px;
+  margin: 10px 0 0;
+  letter-spacing: 0.01em;
+}
+
+/* ---------- Layout ---------- */
+.rig{
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 28px;
+  align-items: start;
+}
+
+@media (max-width: 880px){
+  .rig{ grid-template-columns: 1fr; }
+}
+
+.cymbal-bay{
+  background: radial-gradient(circle at 50% 38%, var(--bg-2), #0e0c09 78%);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 26px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  box-shadow: 0 30px 60px var(--shadow), inset 0 1px 0 rgba(255,255,255,0.03);
+}
+
+#cymbalCanvas{
+  width: 100%;
+  max-width: 560px;
+  height: auto;
+  aspect-ratio: 1 / 1;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.hint{
+  margin: 18px 0 0;
+  font-size: 12px;
+  color: var(--ink-dim);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.hint-dot{
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  margin-right: 4px;
+}
+.hint-dot.center{ background: var(--brass-lt); box-shadow: 0 0 8px var(--brass-lt); }
+.hint-dot.edge{ background: var(--bronze); box-shadow: 0 0 8px var(--bronze); margin-left: 14px; }
+
+/* ---------- Control panel ---------- */
+.panel{
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 26px 24px 28px;
+  box-shadow: 0 30px 60px var(--shadow);
+}
+
+.panel h2{
+  font-family: 'Cormorant Garamond', serif;
+  font-style: italic;
+  font-weight: 600;
+  font-size: 22px;
+  margin: 0 0 18px;
+  color: var(--brass-lt);
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 14px;
+}
+
+.presets{
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 24px;
+}
+
+.preset-btn{
+  padding: 10px 8px;
+  background: linear-gradient(180deg, rgba(201,151,75,0.10), rgba(201,151,75,0.03));
+  border: 1px solid var(--line);
+  color: var(--ink);
+  border-radius: 9px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11.5px;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+}
+.preset-btn:hover{
+  background: linear-gradient(180deg, rgba(201,151,75,0.22), rgba(201,151,75,0.08));
+  border-color: var(--bronze);
+}
+.preset-btn:active{ transform: scale(0.97); }
+.preset-btn.active{
+  background: linear-gradient(180deg, var(--brass), var(--brass-dk));
+  border-color: var(--brass-lt);
+  color: #1c1812;
+  font-weight: 700;
+}
+.preset-btn:focus-visible{
+  outline: 2px solid var(--brass-lt);
+  outline-offset: 2px;
+}
+
+.control{ margin-bottom: 20px; }
+.control:last-of-type{ margin-bottom: 24px; }
+
+.control-label{
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 6px;
+}
+
+.control-label label{
+  font-size: 12.5px;
+  letter-spacing: 0.02em;
+  color: var(--ink);
+}
+
+.control .value{
+  font-size: 12px;
+  color: var(--brass);
+  font-weight: 500;
+  min-width: 38px;
+  text-align: right;
+}
+
+.control-desc{
+  margin: 6px 0 0;
+  font-size: 10.5px;
+  line-height: 1.5;
+  color: var(--ink-dim);
+}
+
+/* Slider styling */
+input[type="range"]{
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--brass-dk), var(--bronze));
+  outline: none;
+  cursor: pointer;
+}
+
+input[type="range"]::-webkit-slider-thumb{
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, var(--brass-lt), var(--brass) 60%, var(--brass-dk));
+  border: 1px solid rgba(0,0,0,0.3);
+  box-shadow: 0 2px 6px rgba(0,0,0,0.5);
+  transition: transform 0.12s ease;
+}
+input[type="range"]::-webkit-slider-thumb:hover{ transform: scale(1.15); }
+
+input[type="range"]::-moz-range-thumb{
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, var(--brass-lt), var(--brass) 60%, var(--brass-dk));
+  border: 1px solid rgba(0,0,0,0.3);
+  box-shadow: 0 2px 6px rgba(0,0,0,0.5);
+}
+
+.ghost-btn{
+  width: 100%;
+  padding: 12px;
+  margin-top: 4px;
+  background: transparent;
+  border: 1px solid var(--bronze);
+  color: var(--brass-lt);
+  border-radius: 10px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.1s ease;
+}
+.ghost-btn:hover{ background: rgba(201,151,75,0.1); }
+.ghost-btn:active{ transform: scale(0.98); }
+.ghost-btn:focus-visible,
+input[type="range"]:focus-visible{
+  outline: 2px solid var(--brass-lt);
+  outline-offset: 2px;
+}
+
+/* ---------- Footnote ---------- */
+.footnote{
+  margin-top: 36px;
+  text-align: center;
+}
+.footnote p{
+  font-size: 10.5px;
+  color: var(--ink-dim);
+  opacity: 0.7;
+  max-width: 520px;
+  margin: 0 auto;
+  line-height: 1.6;
+}
+
+@media (prefers-reduced-motion: reduce){
+  *{ transition: none !important; animation: none !important; }
+}
+
+</style>
+</head>
+<body>
+
+  <div class="stage">
+
+    <header class="hero">
+      <p class="eyebrow">PHYSICAL-ISH MODELING SYNTH</p>
+      <h1>Cymbalize</h1>
+      <p class="sub">Strike position changes the sound. Sliders reshape the cymbal itself.</p>
+    </header>
+
+    <main class="rig">
+
+      <section class="cymbal-bay">
+        <canvas id="cymbalCanvas" width="640" height="640" aria-label="Interactive cymbal surface. Click or tap to play."></canvas>
+        <p class="hint">
+          <span class="hint-dot center"></span> Near center = low, fat "thud"
+          &nbsp;&nbsp;
+          <span class="hint-dot edge"></span> Near edge = bright "crash"
+        </p>
+      </section>
+
+      <aside class="panel" id="controlPanel">
+        <h2>Shape &amp; Tone</h2>
+
+        <div class="presets" id="presetRow">
+          <button class="preset-btn" type="button" data-preset="crash">Crash</button>
+          <button class="preset-btn" type="button" data-preset="ride">Ride</button>
+          <button class="preset-btn" type="button" data-preset="splash">Splash</button>
+          <button class="preset-btn" type="button" data-preset="china">China</button>
+        </div>
+
+        <div class="control">
+          <div class="control-label">
+            <label for="size">Size (Diameter)</label>
+            <span class="value" id="sizeVal">14"</span>
+          </div>
+          <input type="range" id="size" min="0" max="100" value="50">
+          <p class="control-desc">Bigger lowers the pitch and slows the attack</p>
+        </div>
+
+        <div class="control">
+          <div class="control-label">
+            <label for="thickness">Thickness</label>
+            <span class="value" id="thicknessVal">50%</span>
+          </div>
+          <input type="range" id="thickness" min="0" max="100" value="50">
+          <p class="control-desc">Thin = dark and short / thick = brighter with more sustain</p>
+        </div>
+
+        <div class="control">
+          <div class="control-label">
+            <label for="damping">Damping</label>
+            <span class="value" id="dampingVal">40%</span>
+          </div>
+          <input type="range" id="damping" min="0" max="100" value="40">
+          <p class="control-desc">Higher values choke the sound faster, as if held by hand</p>
+        </div>
+
+        <div class="control">
+          <div class="control-label">
+            <label for="bellSize">Bell Size</label>
+            <span class="value" id="bellSizeVal">30%</span>
+          </div>
+          <input type="range" id="bellSize" min="5" max="60" value="30">
+          <p class="control-desc">The raised center dome. Bigger widens the area that gives a "thud"</p>
+        </div>
+
+        <div class="control">
+          <div class="control-label">
+            <label for="profile">Profile (Cup Curve)</label>
+            <span class="value" id="profileVal">50%</span>
+          </div>
+          <input type="range" id="profile" min="0" max="100" value="50">
+          <p class="control-desc">More curve makes the overtones more inharmonic and trashy</p>
+        </div>
+
+        <div class="control">
+          <div class="control-label">
+            <label for="volume">Volume</label>
+            <span class="value" id="volumeVal">70%</span>
+          </div>
+          <input type="range" id="volume" min="0" max="100" value="70">
+        </div>
+
+        <button id="randomStrike" class="ghost-btn" type="button">Random Strike</button>
+      </aside>
+
+    </main>
+
+    <footer class="footnote">
+      <p>An approximate modal-synthesis model (noise through multiple bandpass filters) built with the Web Audio API. Not an exact physical simulation of a real cymbal.</p>
+    </footer>
+
+  </div>
+
+<script>
+/* ============================================================
+   Cymbalize — モード合成によるシンバル・シミュレーター
+   ノイズ + 非整数倍音バンドパスフィルタ群 = 簡易物理モデル近似
+   ============================================================ */
+
+(() => {
+  'use strict';
+
+  // ---------- DOM ----------
+  const canvas = document.getElementById('cymbalCanvas');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  const CX = W / 2, CY = H / 2;
+
+  const sliders = {
+    size:      document.getElementById('size'),
+    thickness: document.getElementById('thickness'),
+    damping:   document.getElementById('damping'),
+    bellSize:  document.getElementById('bellSize'),
+    profile:   document.getElementById('profile'),
+    volume:    document.getElementById('volume'),
+  };
+  const labels = {
+    size:      document.getElementById('sizeVal'),
+    thickness: document.getElementById('thicknessVal'),
+    damping:   document.getElementById('dampingVal'),
+    bellSize:  document.getElementById('bellSizeVal'),
+    profile:   document.getElementById('profileVal'),
+    volume:    document.getElementById('volumeVal'),
+  };
+  const randomBtn = document.getElementById('randomStrike');
+
+  // ---------- State (normalized 0..1, except size which maps to inches) ----------
+  const state = {
+    size: 0.5,
+    thickness: 0.5,
+    damping: 0.4,
+    bellSize: 0.30,
+    profile: 0.5,
+    volume: 0.7,
+  };
+
+  function readSliders(){
+    state.size      = +sliders.size.value / 100;
+    state.thickness = +sliders.thickness.value / 100;
+    state.damping   = +sliders.damping.value / 100;
+    state.bellSize  = +sliders.bellSize.value / 100;
+    state.profile   = +sliders.profile.value / 100;
+    state.volume    = +sliders.volume.value / 100;
+
+    const inches = Math.round(6 + state.size * 16); // 6" .. 22"
+    labels.size.textContent      = inches + '"';
+    labels.thickness.textContent = Math.round(state.thickness * 100) + '%';
+    labels.damping.textContent   = Math.round(state.damping * 100) + '%';
+    labels.bellSize.textContent  = Math.round(state.bellSize * 100) + '%';
+    labels.profile.textContent   = Math.round(state.profile * 100) + '%';
+    labels.volume.textContent    = Math.round(state.volume * 100) + '%';
+
+    drawCymbal();
+  }
+  Object.values(sliders).forEach(s => s.addEventListener('input', readSliders));
+
+  // ---------- Presets ----------
+  // Values are tuned to evoke each cymbal type within this synth's model:
+  // size/diameter, thickness (brightness+sustain), damping (decay speed),
+  // bellSize (how much "thud" range there is), profile (cup curve / trashiness).
+  const PRESETS = {
+    crash:  { size: 38, thickness: 30, damping: 35, bellSize: 18, profile: 35 },
+    // Thin and mid-sized: fast, explosive attack, moderate decay, not too trashy.
+    ride:   { size: 78, thickness: 75, damping: 20, bellSize: 42, profile: 30 },
+    // Big and thick: long wash, strong bell for "ping", low damping = long sustain.
+    splash: { size: 0,  thickness: 20, damping: 78, bellSize: 12, profile: 45 },
+    // Tiny and thin: very fast decay, short bright "tick".
+    china:  { size: 55, thickness: 55, damping: 45, bellSize: 12, profile: 95 },
+    // Strongly inverted/curved profile = trashy, dark, inharmonic clang.
+  };
+
+  const presetButtons = document.querySelectorAll('.preset-btn');
+
+  function applyPreset(name){
+    const p = PRESETS[name];
+    if (!p) return;
+    sliders.size.value = p.size;
+    sliders.thickness.value = p.thickness;
+    sliders.damping.value = p.damping;
+    sliders.bellSize.value = p.bellSize;
+    sliders.profile.value = p.profile;
+    readSliders();
+
+    presetButtons.forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.preset === name);
+    });
+
+    // Give immediate feedback: strike near the edge, the most characteristic
+    // zone for telling cymbal types apart.
+    if (!geo) geo = computeGeometry();
+    const ang = -Math.PI / 2.4;
+    const d = 0.82;
+    const x = CX + Math.cos(ang) * d * geo.R;
+    const y = (geo.baseCY - geo.heightAt(d)) + Math.sin(ang) * d * geo.R * SQUASH;
+    strike(d, clamp(Math.cos(ang) * d, -1, 1), 0.9);
+    ripples.push({ x, y, t0: performance.now() });
+    drawCymbal();
+  }
+
+  presetButtons.forEach(btn => {
+    btn.addEventListener('click', () => applyPreset(btn.dataset.preset));
+  });
+
+  // Any manual slider tweak after a preset means we're no longer "purely"
+  // that preset, so drop the active highlight to avoid implying it's exact.
+  Object.values(sliders).forEach(s => s.addEventListener('input', () => {
+    presetButtons.forEach(btn => btn.classList.remove('active'));
+  }));
+
+  // ============================================================
+  // AUDIO ENGINE
+  // ============================================================
+  let audioCtx = null;
+  let masterGain = null;
+  let noiseBuffer = null;
+
+  function ensureAudio(){
+    if (audioCtx) return;
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    masterGain = audioCtx.createGain();
+    masterGain.gain.value = state.volume;
+
+    // A gentle limiter/compressor on the master bus: edge strikes excite far
+    // more total energy than center strikes, so without this the loud,
+    // bright "crash" hits could clip while quiet "thud" hits stay tiny.
+    // This keeps both readable without flattening the dynamic contrast.
+    const limiter = audioCtx.createDynamicsCompressor();
+    limiter.threshold.value = -16;
+    limiter.knee.value = 18;
+    limiter.ratio.value = 8;
+    limiter.attack.value = 0.002;
+    limiter.release.value = 0.25;
+
+    masterGain.connect(limiter);
+    limiter.connect(audioCtx.destination);
+
+    // Pre-render 2 seconds of white noise, reused (and re-triggered) for every strike
+    const len = audioCtx.sampleRate * 2;
+    noiseBuffer = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+    const data = noiseBuffer.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+  }
+
+  // Inharmonic mode ratios relative to a fundamental — loosely modeled on
+  // a real cymbal's dense, non-integer partial spacing.
+  const BASE_RATIOS = [1.0, 1.48, 2.02, 2.43, 3.11, 3.87, 4.76, 5.95, 7.4, 9.2, 11.6];
+
+  /**
+   * Strike the cymbal.
+   * @param {number} d        normalized distance from center, 0 (bell) .. 1 (edge)
+   * @param {number} pan      -1..1 stereo placement (derived from strike angle)
+   * @param {number} velocity 0..1 strike intensity
+   */
+  function strike(d, pan = 0, velocity = 1){
+    ensureAudio();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+
+    const now = audioCtx.currentTime;
+    const { size, thickness, damping, bellSize, profile, volume } = state;
+
+    // Bigger cymbal -> lower fundamental. Range roughly 260Hz (22") .. 520Hz (10")
+    const f0 = 620 * Math.pow(0.5, size); // size=0 ->620Hz, size=1 ->230Hz
+
+    // How "bell-ish" this strike is: full strength inside the bell radius,
+    // fading out smoothly past it.
+    const bellAmount = clamp(1 - (d / Math.max(bellSize, 0.08)), 0, 1);
+    const edgeAmount = clamp((d - bellSize) / (1 - bellSize + 1e-3), 0, 1);
+
+    const panner = audioCtx.createStereoPanner ? audioCtx.createStereoPanner() : null;
+    const dest = audioCtx.createGain();
+    dest.gain.value = velocity;
+
+    // Overall brightness filter — the single biggest perceptual cue for
+    // "where was this struck". Center strikes are noticeably duller/darker;
+    // edge strikes open all the way up to a bright, unfiltered shimmer.
+    // A steeper, lower-anchored curve so the bell genuinely sounds muffled
+    // rather than just "slightly less bright".
+    const toneFilter = audioCtx.createBiquadFilter();
+    toneFilter.type = 'lowpass';
+    toneFilter.frequency.value = 650 + Math.pow(d, 1.7) * 13500 + thickness * 1500;
+    toneFilter.Q.value = 0.7;
+
+    dest.connect(toneFilter);
+    if (panner){
+      panner.pan.value = pan;
+      toneFilter.connect(panner);
+      panner.connect(masterGain);
+    } else {
+      toneFilter.connect(masterGain);
+    }
+
+    // Overall decay multiplier from damping (more damping => shorter), plus a
+    // strong position-based stretch: edge/bow strikes ring out noticeably
+    // longer than center/bell strikes, which die away quickly — the classic
+    // "bonk vs. wash" contrast on a real cymbal.
+    const decayMul = (1.7 - damping * 1.3) * (0.55 + d * 1.15);
+
+    // Inharmonicity spreads further out as "profile" (cup curvature) increases
+    const inharmShape = 0.6 + profile * 1.1;
+
+    BASE_RATIOS.forEach((ratio, i) => {
+      const actualRatio = 1 + (ratio - 1) * inharmShape;
+      const freq = f0 * actualRatio;
+      if (freq > audioCtx.sampleRate / 2 - 200) return;
+
+      // Spatial excitation weighting: center strikes favor just the lowest
+      // mode or two (a pure, contained "bonk"); edge strikes spread energy
+      // broadly and brightly across the mid/high modes (a wide, sizzling
+      // wash). The exaggerated contrast here is what makes position audible.
+      const centerW = Math.exp(-i * 1.3);
+      const edgeW = 0.3 + 1.05 * Math.sin(((i + 1) / BASE_RATIOS.length) * Math.PI);
+      let weight = (1 - d) * centerW + d * edgeW;
+      weight *= (i === 0) ? (1 + bellAmount * 1.2) : 1; // fundamental gets extra push near the bell
+
+      if (weight < 0.02) return;
+
+      // Higher modes decay faster by default, but "thickness" extends the
+      // shimmer/sustain of the upper partials — the classic bright-cymbal trait.
+      const modeDecay = ((0.12 + 0.42 / (i + 1)) * decayMul) + thickness * 0.55 * (i / BASE_RATIOS.length);
+      const peakGain = weight * 0.9 * (0.55 + thickness * 0.5) * velocity;
+
+      const src = audioCtx.createBufferSource();
+      src.buffer = noiseBuffer;
+      src.loop = true;
+      src.start(now, Math.random() * 1.5);
+
+      const bp = audioCtx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = freq;
+      bp.Q.value = 6 + profile * 14 + i * 0.6;
+
+      const env = audioCtx.createGain();
+      env.gain.setValueAtTime(0, now);
+      env.gain.linearRampToValueAtTime(peakGain, now + 0.004 + i * 0.0008);
+      env.gain.exponentialRampToValueAtTime(Math.max(peakGain * 0.001, 0.0001), now + modeDecay + 0.05);
+
+      src.connect(bp);
+      bp.connect(env);
+      env.connect(dest);
+
+      const stopAt = now + modeDecay + 0.15;
+      src.stop(stopAt);
+    });
+
+    // Attack transient — a very short (~25ms) click layered under the
+    // sustained modes. Its filtering tracks strike position directly: a
+    // muffled low "thud" at the bell, sharpening into a thin metallic
+    // "tick" toward the edge. Attacks are highly perceptible, so this alone
+    // makes the difference between a center and edge strike obvious even
+    // before the sustained tail is heard.
+    {
+      const src = audioCtx.createBufferSource();
+      src.buffer = noiseBuffer;
+      src.loop = true;
+      src.start(now, Math.random() * 1.5);
+
+      const transFilter = audioCtx.createBiquadFilter();
+      if (d < 0.5){
+        transFilter.type = 'lowpass';
+        transFilter.frequency.value = 500 + d * 1400;
+      } else {
+        transFilter.type = 'highpass';
+        transFilter.frequency.value = 1500 + (d - 0.5) * 9000;
+      }
+      transFilter.Q.value = 0.8;
+
+      const env = audioCtx.createGain();
+      const transDecay = 0.018 + (1 - d) * 0.02;
+      // Edge attacks are sharper and louder (a percussive "tick"); center
+      // attacks are softer and rounder (a muted "thup"). This makes the very
+      // first few milliseconds of the sound — what listeners key into first —
+      // clearly different by position.
+      const transPeak = (0.4 + d * 0.5) * velocity;
+      env.gain.setValueAtTime(0, now);
+      env.gain.linearRampToValueAtTime(transPeak, now + 0.0015 + (1 - d) * 0.004);
+      env.gain.exponentialRampToValueAtTime(0.0005, now + transDecay);
+
+      src.connect(transFilter);
+      transFilter.connect(env);
+      env.connect(dest);
+      src.stop(now + transDecay + 0.05);
+    }
+
+    // Bright "sizzle wash" layer — a long, gentle high-passed noise tail,
+    // emphasized by edge strikes and by thickness. Boosted and triggered
+    // earlier (lower threshold) so the bright wash is clearly audible on
+    // anything past the bell, not just hits right at the rim. Edge strikes
+    // split this into two slightly-offset taps panned hard left/right, so
+    // the wash audibly widens out compared to a center "thud" (which stays
+    // narrow/mono via the dry attack + bell tone above).
+    const sizzleAmt = Math.pow(edgeAmount, 0.85) * (0.55 + thickness * 0.9);
+    if (sizzleAmt > 0.015){
+      const sizzleDecay = (1.3 + thickness * 1.9) * decayMul;
+      const hpFreq = f0 * (2.4 + profile * 3.5);
+      const widthTaps = panner ? [-0.85, 0.85] : [0];
+      widthTaps.forEach((tapPan, idx) => {
+        const src = audioCtx.createBufferSource();
+        src.buffer = noiseBuffer;
+        src.loop = true;
+        src.start(now, Math.random() * 1.5);
+
+        const hp = audioCtx.createBiquadFilter();
+        hp.type = 'highpass';
+        hp.frequency.value = hpFreq * (idx === 0 ? 1 : 1.035); // tiny detune widens the wash
+
+        const env = audioCtx.createGain();
+        const tapGain = (widthTaps.length > 1 ? 0.5 : 1) * sizzleAmt * 0.5 * velocity;
+        env.gain.setValueAtTime(0, now);
+        env.gain.linearRampToValueAtTime(tapGain, now + 0.01);
+        env.gain.exponentialRampToValueAtTime(0.0005, now + sizzleDecay);
+
+        src.connect(hp);
+        hp.connect(env);
+
+        if (panner && widthTaps.length > 1){
+          const tapPanner = audioCtx.createStereoPanner();
+          // blend the strike's own pan position with the hard L/R spread
+          tapPanner.pan.value = clamp(tapPan * 0.7 + pan * 0.3, -1, 1);
+          env.connect(tapPanner);
+          tapPanner.connect(toneFilter);
+        } else {
+          env.connect(dest);
+        }
+        src.stop(now + sizzleDecay + 0.2);
+      });
+    }
+
+    // Bell tone — a clear pitched FM-ish sine, present mainly for center strikes.
+    if (bellAmount > 0.04){
+      const carrier = audioCtx.createOscillator();
+      carrier.type = 'sine';
+      carrier.frequency.value = f0;
+
+      const modulator = audioCtx.createOscillator();
+      modulator.type = 'sine';
+      modulator.frequency.value = f0 * 2.756; // inharmonic FM ratio for metallic edge
+
+      const modGain = audioCtx.createGain();
+      modGain.gain.value = f0 * (0.6 + profile * 1.4);
+      modulator.connect(modGain);
+      modGain.connect(carrier.frequency);
+
+      const bellEnv = audioCtx.createGain();
+      const bellDecay = (0.5 + thickness * 0.6) * decayMul;
+      bellEnv.gain.setValueAtTime(0, now);
+      bellEnv.gain.linearRampToValueAtTime(bellAmount * 0.5 * velocity, now + 0.003);
+      bellEnv.gain.exponentialRampToValueAtTime(0.0005, now + bellDecay);
+
+      carrier.connect(bellEnv);
+      bellEnv.connect(dest);
+      carrier.start(now);
+      modulator.start(now);
+      carrier.stop(now + bellDecay + 0.1);
+      modulator.stop(now + bellDecay + 0.1);
+    }
+  }
+
+  function clamp(v, lo, hi){ return Math.max(lo, Math.min(hi, v)); }
+
+  // Keep master volume live without re-triggering anything
+  sliders.volume.addEventListener('input', () => {
+    if (masterGain) masterGain.gain.setTargetAtTime(state.volume, audioCtx.currentTime, 0.02);
+  });
+
+  // ============================================================
+  // VISUALS — oblique (3/4 overhead) cymbal render + ripple feedback
+  //
+  // The disc is drawn as a squashed ellipse (depth foreshortening),
+  // and each radial "ring" is shifted vertically by how tall the
+  // cymbal's profile is at that radius — domed up at the bell,
+  // dipping down through the bow toward the edge. Drawing rings from
+  // the outer edge inward (each one narrower and shifted further up)
+  // is a cheap but convincing way to fake the 3D cup shape in 2D.
+  // ============================================================
+  const ripples = []; // {x, y, t0}
+  const SQUASH = 0.46; // vertical compression simulating the viewing angle
+
+  let geo = null; // cached geometry for the current slider state, rebuilt each draw
+
+  function computeGeometry(){
+    const maxR = Math.min(W, H) * 0.42;
+    const R = maxR * (0.4 + state.size * 0.6);
+    const bellNorm = clamp(state.bellSize, 0.05, 0.6);
+    const bellHeightPx = R * (0.12 + state.bellSize * 0.20);
+    const bowDropPx = R * (0.09 + state.profile * 0.26);
+    const baseCY = CY - bowDropPx * 0.35; // recenter so the whole dome+cup sits nicely in frame
+
+    // "Flare": how much the outer edge curls back UP instead of staying down.
+    // A normal cymbal's profile only ever dips (flare=0). Only very high
+    // profile values (the territory reserved for china-type settings) start
+    // lifting the rim back upward — this is what gives a china cymbal its
+    // distinctive inverted, flanged edge instead of a deeper standard bow.
+    const flareAmt = Math.max(0, state.profile - 0.78) / 0.22; // 0..1, only in the top ~22% of the slider
+    const flareHeightPx = bowDropPx * 0.95 * flareAmt;
+
+    function heightAt(tNorm){
+      // Two cosine-eased segments that meet at the bell radius — each one
+      // has zero slope at both of its own endpoints, so they also have zero
+      // slope where they meet (the bell radius) and at t=0 / t=1. That keeps
+      // the whole dome perfectly smooth with no kink anywhere.
+      const t = clamp(tNorm, 0, 1);
+      const mid = clamp(bellNorm, 0.08, 0.85);
+      if (t <= mid){
+        const local = t / mid; // 0..1 across the bell dome
+        const ease = (1 - Math.cos(local * Math.PI)) / 2; // 0 at center, 1 at bell radius
+        return bellHeightPx * (1 - ease);
+      }
+      const local = (t - mid) / (1 - mid); // 0..1 across the bow
+      const linearEase = (1 - Math.cos(local * Math.PI)) / 2; // 0 at bell radius, 1 at edge
+      const power = 1 + state.profile * 1.6; // higher profile = curve dips faster, flares less
+      const eased = Math.pow(linearEase, power);
+      const dip = -bowDropPx * eased;
+
+      if (flareAmt <= 0) return dip;
+      // Curl the outer third of the bow back upward, smoothly blended in
+      // from zero at the bell radius up to full strength at the rim — the
+      // classic china "upturned edge" silhouette.
+      const curl = Math.pow(local, 2.2) * flareHeightPx;
+      return dip + curl;
+    }
+
+    return { R, bellNorm, bellHeightPx, bowDropPx, baseCY, heightAt, flareAmt };
+  }
+
+  // Inverts the screen->surface projection to recover normalized radius t
+  // (0=bell..1=edge) and angle for a clicked point. A few fixed-point
+  // iterations are enough since height(t) varies smoothly.
+  function inferSurfacePoint(sx, sy, g){
+    const dx = sx - CX;
+    let t = clamp(Math.sqrt(dx * dx + ((sy - g.baseCY) / SQUASH) ** 2) / g.R, 0, 1.3);
+    for (let i = 0; i < 4; i++){
+      const h = g.heightAt(clamp(t, 0, 1));
+      const dyAdj = (sy - (g.baseCY - h)) / SQUASH;
+      t = Math.sqrt(dx * dx + dyAdj * dyAdj) / g.R;
+    }
+    const h = g.heightAt(clamp(t, 0, 1));
+    const angle = Math.atan2((sy - (g.baseCY - h)) / SQUASH, dx);
+    return { t: clamp(t, 0, 1), angle };
+  }
+
+  function drawCymbal(){
+    geo = computeGeometry();
+    const g = geo;
+    ctx.clearRect(0, 0, W, H);
+
+    const rimY = g.baseCY - g.heightAt(1);
+    const rimRy = g.R * SQUASH;
+
+    // Ground contact-shadow — anchored just below the visible rim, never
+    // affected by the bell height, so it can't peek out above the dome.
+    const shadowCy = rimY + rimRy * 0.5;
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(CX, shadowCy, g.R * 0.96, rimRy * 0.5, 0, 0, Math.PI * 2);
+    const shadow = ctx.createRadialGradient(CX, shadowCy, 0, CX, shadowCy, g.R * 0.96);
+    shadow.addColorStop(0, 'rgba(0,0,0,0.45)');
+    shadow.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = shadow;
+    ctx.fill();
+    ctx.restore();
+
+    // ---- visible edge thickness (the cut side of the plate), front arc only ----
+    const edgeThickness = 2 + state.thickness * 11;
+    ctx.beginPath();
+    ctx.ellipse(CX, rimY, g.R, rimRy, 0, 0, Math.PI, false);
+    ctx.ellipse(CX, rimY + edgeThickness, g.R, rimRy, 0, Math.PI, 0, true);
+    ctx.closePath();
+    const edgeGrad = ctx.createLinearGradient(CX, rimY, CX, rimY + edgeThickness);
+    edgeGrad.addColorStop(0, '#6b4d22');
+    edgeGrad.addColorStop(1, '#2c1d0c');
+    ctx.fillStyle = edgeGrad;
+    ctx.fill();
+
+
+    // ---- concentric bands from outer edge inward, each shifted up by its height ----
+    const bands = 28 + Math.round(state.profile * 16);
+    for (let b = bands; b >= 0; b--){
+      const t = Math.pow(b / bands, 1.4); // denser sampling near the apex, where curvature is sharpest
+      const r = t * g.R;
+      const ry = r * SQUASH;
+      const cy = g.baseCY - g.heightAt(t);
+
+      // light source from upper-left; warmth cycles gently with profile for banding
+      const grad = ctx.createRadialGradient(
+        CX - r * 0.22, cy - ry * 0.3, Math.max(r * 0.04, 0.001),
+        CX, cy, Math.max(r, 0.001)
+      );
+      const warm = 0.5 + 0.5 * Math.sin(t * Math.PI * (1.3 + state.profile * 1.2));
+      grad.addColorStop(0, mixColor('#fff0c8', '#caa057', t * 0.7));
+      grad.addColorStop(0.6, mixColor('#d9ad62', '#8a6633', t));
+      grad.addColorStop(1, mixColor('#9c763c', '#3c2a14', 0.5 + warm * 0.5));
+
+      ctx.beginPath();
+      ctx.ellipse(CX, cy, Math.max(r, 0.001), Math.max(ry, 0.001), 0, 0, Math.PI * 2);
+      ctx.fillStyle = grad;
+      ctx.fill();
+    }
+
+    // subtle groove lines tracing each band, for a spun/lathed-metal feel
+    for (let b = bands; b >= 1; b -= 2){
+      const t = Math.pow(b / bands, 1.4); // must match the fill loop's sampling above
+      const r = t * g.R;
+      const ry = r * SQUASH;
+      const cy = g.baseCY - g.heightAt(t);
+      ctx.beginPath();
+      ctx.ellipse(CX, cy, r, ry, 0, 0.08, Math.PI - 0.08);
+      ctx.strokeStyle = 'rgba(0,0,0,0.10)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(CX, cy, r, ry, 0, Math.PI + 0.08, Math.PI * 2 - 0.08);
+      ctx.strokeStyle = 'rgba(255,240,210,0.10)';
+      ctx.stroke();
+    }
+
+    // ---- smooth specular highlight at the apex, to sell the dome's curvature ----
+    const apexCy = g.baseCY - g.heightAt(0);
+    const apexR = clamp(g.bellNorm * g.R * 0.32, g.R * 0.018, g.R * 0.13);
+    const apexRy = apexR * SQUASH;
+    const apexGrad = ctx.createRadialGradient(
+      CX - apexR * 0.3, apexCy - apexRy * 0.35, 0,
+      CX - apexR * 0.05, apexCy - apexRy * 0.05, apexR
+    );
+    apexGrad.addColorStop(0, 'rgba(255,251,232,0.85)');
+    apexGrad.addColorStop(0.6, 'rgba(255,242,205,0.4)');
+    apexGrad.addColorStop(1, 'rgba(255,242,205,0)');
+    ctx.beginPath();
+    ctx.ellipse(CX, apexCy, apexR, apexRy, 0, 0, Math.PI * 2);
+    ctx.fillStyle = apexGrad;
+    ctx.fill();
+
+    // ---- hammering speckle texture, following the same dome surface ----
+    const speckleCount = Math.round(50 + state.thickness * 150);
+    let seed = 1337;
+    const rand = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
+    for (let i = 0; i < speckleCount; i++){
+      const tt = g.bellNorm + rand() * (1 - g.bellNorm);
+      const ang = rand() * Math.PI * 2;
+      const r = tt * g.R;
+      const ry = r * SQUASH;
+      const x = CX + Math.cos(ang) * r;
+      const y = (g.baseCY - g.heightAt(tt)) + Math.sin(ang) * ry;
+      ctx.beginPath();
+      ctx.arc(x, y, 0.7 + rand() * 1.2, 0, Math.PI * 2);
+      ctx.fillStyle = rand() > 0.5 ? 'rgba(255,240,210,0.20)' : 'rgba(0,0,0,0.16)';
+      ctx.fill();
+    }
+
+    // ---- outer rim highlight line ----
+    ctx.beginPath();
+    ctx.ellipse(CX, rimY, g.R, rimRy, 0, Math.PI, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(255,240,210,0.4)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    drawRipples();
+  }
+
+  function mixColor(hexA, hexB, t){
+    t = clamp(t, 0, 1);
+    const a = hexToRgb(hexA), b = hexToRgb(hexB);
+    const r = Math.round(a[0] + (b[0] - a[0]) * t);
+    const g = Math.round(a[1] + (b[1] - a[1]) * t);
+    const bl = Math.round(a[2] + (b[2] - a[2]) * t);
+    return `rgb(${r},${g},${bl})`;
+  }
+  function hexToRgb(hex){
+    const n = parseInt(hex.slice(1), 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+
+  function drawRipples(){
+    const now = performance.now();
+    for (let i = ripples.length - 1; i >= 0; i--){
+      const r = ripples[i];
+      const age = (now - r.t0) / 1000; // seconds
+      if (age > 0.9){ ripples.splice(i, 1); continue; }
+      const radius = age * 260;
+      const alpha = (1 - age / 0.9) * 0.55;
+      ctx.beginPath();
+      ctx.ellipse(r.x, r.y, radius, radius * SQUASH, 0, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(255,243,214,${alpha})`;
+      ctx.lineWidth = 2.5 * (1 - age / 0.9) + 0.5;
+      ctx.stroke();
+    }
+    if (ripples.length > 0){
+      requestAnimationFrame(() => { drawCymbal(); });
+    }
+  }
+
+  // ============================================================
+  // INPUT HANDLING
+  // ============================================================
+  function canvasPointFromEvent(e){
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = W / rect.width;
+    const scaleY = H / rect.height;
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+    return {
+      x: (clientX - rect.left) * scaleX,
+      y: (clientY - rect.top) * scaleY,
+    };
+  }
+
+  function handleStrikeEvent(e){
+    e.preventDefault();
+    const { x, y } = canvasPointFromEvent(e);
+    if (!geo) geo = computeGeometry();
+
+    const { t: d, angle } = inferSurfacePoint(x, y, geo);
+    if (d > 1.08) return; // missed the cymbal entirely
+
+    const pan = clamp(Math.cos(angle) * d, -1, 1);
+
+    strike(d, pan, 0.85 + Math.random() * 0.15);
+    ripples.push({ x, y, t0: performance.now() });
+    drawCymbal();
+  }
+
+  canvas.addEventListener('mousedown', handleStrikeEvent);
+  canvas.addEventListener('touchstart', handleStrikeEvent, { passive: false });
+
+  randomBtn.addEventListener('click', () => {
+    if (!geo) geo = computeGeometry();
+    const ang = Math.random() * Math.PI * 2;
+    const d = Math.random() * 0.95;
+    const h = geo.heightAt(d);
+    const x = CX + Math.cos(ang) * d * geo.R;
+    const y = (geo.baseCY - h) + Math.sin(ang) * d * geo.R * SQUASH;
+    strike(d, clamp(Math.cos(ang) * d, -1, 1), 0.9);
+    ripples.push({ x, y, t0: performance.now() });
+    drawCymbal();
+  });
+
+  // ---------- init ----------
+  readSliders();
+})();
+
+</script>
+</body>
+</html>
